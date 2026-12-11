@@ -1,0 +1,6 @@
+hydra-core
+numpy<2
+opencv-python-headless
+python-telegram-bot==13.15
+tensorflow==2.15.1
+wandb

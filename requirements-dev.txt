@@ -15,7 +15,7 @@ pandas
 pillow
 plotly
 pre-commit
-python-telegram-bot
+python-telegram-bot==13.15
 scikit-learn
 seaborn
 split-folders

@@ -9,19 +9,21 @@ __all__ = ['get_run_data', 'preprocess_image', 'load_model', 'get_prediction', '
 _doc_ = """Predict function for telegram bot."""
 
 # %% ../../notebooks/03_e_predict.ipynb 2
-import os
 from io import BytesIO
+from pathlib import Path
 
 import cv2
 import numpy as np
-import tensorflow_addons as tfa
 import wandb
-from hydra import compose, initialize
-from tensorflow.keras import models, optimizers
+from tensorflow.keras import models
 
 # %% ../../notebooks/03_e_predict.ipynb 3
 def get_run_data():
     """Get data for a wandb sweep."""
+    model_path = Path(__file__).resolve().parents[2] / "model.h5"
+    if model_path.is_file() and model_path.stat().st_size:
+        return
+
     api = wandb.Api()
     entity = "rock-classifiers"
     project = "Whats-this-rockv7"
@@ -33,29 +35,24 @@ def get_run_data():
 
     model_found = False
     for run in runs:
-        ext_list = list(map(lambda x: x.name.split(".")[-1], list(run.files())))
-        if "png" and "h5" in ext_list:
-            val_acc = run.summary.get("val_accuracy")
-            print(f"Best run {run.name} with {val_acc}% validation accuracy")
-            for f in run.files():
-                file_name = os.path.basename(f.name)
-                # print(os.path.basename(f.name))
-                if file_name.endswith("png") and file_name.startswith("Classification"):
-                    # Downloading Classification Report
-                    run.file(file_name).download(replace=True)
-                    print("Classification report donwloaded!")
+        files = list(run.files())
+        model_file = next(
+            (file for file in files if Path(file.name).name == "model.h5"), None
+        )
+        if model_file is None:
+            continue
 
-            # Downloading model
-            run.file("model.h5").download(replace=True)
-            print("Best model saved to model-best.h5")
-            model_found = True
-            break
+        val_acc = run.summary.get("val_accuracy")
+        print(f"Best run {run.name} with {val_acc}% validation accuracy")
+        model_file.download(root=str(model_path.parent), replace=True)
+        if not model_path.is_file() or not model_path.stat().st_size:
+            raise RuntimeError("The downloaded model file is missing or empty.")
+        print("Best model saved to model.h5")
+        model_found = True
+        break
 
     if not model_found:
-        print("No model found in wandb sweep, downloading fallback model!")
-        os.system(
-            "wget -O model.h5 https://www.dropbox.com/s/urflwaj6fllr13d/model-best-efficientnet-val-acc-0.74.h5"
-        )
+        raise FileNotFoundError("No model.h5 file was found in the W&B sweep.")
 
 
 def preprocess_image(file, image_size):
@@ -76,29 +73,22 @@ def preprocess_image(file, image_size):
     f = BytesIO(file.download_as_bytearray())
     file_bytes = np.asarray(bytearray(f.read()), dtype=np.uint8)
     img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-    img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+    if img is None:
+        raise ValueError("The uploaded file is not a supported image.")
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     img = cv2.resize(img, image_size, interpolation=cv2.INTER_AREA)
     return img
 
 
 def load_model(cfg):
-    file_name = "model.h5"
-    model = models.load_model(file_name)
-    optimizer = optimizers.Adam()
-    f1_score = tfa.metrics.F1Score(
-        num_classes=cfg.num_classes, average="macro", threshold=0.5
-    )
-    model.compile(
-        optimizer=optimizer,
-        loss="categorical_crossentropy",
-        metrics=["accuracy", f1_score],
-    )
+    file_name = Path(__file__).resolve().parents[2] / "model.h5"
+    model = models.load_model(file_name, compile=False)
 
     print("Model loaded!")
     return model
 
 
-def get_prediction(file, cfg, class_names):
+def get_prediction(file, cfg, class_names, model=None):
     """Get prediction for image.
 
     Parameters
@@ -111,29 +101,19 @@ def get_prediction(file, cfg, class_names):
     str
         Prediction with class name and confidence %.
     """
-    model = load_model(cfg)
+    if model is None:
+        model = load_model(cfg)
     img = preprocess_image(file, image_size=(cfg.image_size, cfg.image_size))
     prediction = model.predict(np.array([img / 255]), batch_size=1)
-    assert prediction > 0
-    return f"In this image I see {class_names[np.argmax(prediction)]} (with {(max(prediction[0]))*100:.3f}% confidence!)"
+    probabilities = prediction[0]
+    predicted_index = int(np.argmax(probabilities))
+    return (
+        f"به‌نظر می‌رسد این سنگ «{class_names[predicted_index]}» باشد "
+        f"(میزان اطمینان: {float(np.max(probabilities)) * 100:.1f}٪)."
+    )
 
 
 def main():
-    # normalization_layer = layers.Rescaling(1.0 / 255)
-    initialize(config_path="../configs/", version_base="1.2")
-    cfg = compose(config_name="config")
-    batch_size = cfg.batch_size
-
-    class_names = [
-        "Basalt",
-        "Coal",
-        "Granite",
-        "Limestone",
-        "Marble",
-        "Quartzite",
-        "Sandstone",
-    ]
-    num_classes = len(class_names)
     get_run_data()
 
 # %% ../../notebooks/03_e_predict.ipynb 4

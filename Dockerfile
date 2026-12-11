@@ -1,6 +1,8 @@
-FROM python:3.9
+FROM python:3.9-slim
 COPY . /app
 WORKDIR /app
-RUN pip install -r requirements.txt
-EXPOSE $PORT
-CMD python src/bot.py
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir -r requirements.txt
+CMD ["rocks_deploy_bot"]

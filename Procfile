@@ -1,1 +1,1 @@
-worker: python src/bot.py
+worker: rocks_deploy_bot

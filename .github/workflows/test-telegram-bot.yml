@@ -32,7 +32,7 @@ jobs:
       - name: Test model download and prediction
         run: |
           python -m pip install pytest
-          pytest -q tests/test_bot_prediction.py
+          python -m pytest -q tests/test_bot_prediction.py
 
       - name: Run bot for a 10-minute test session
         env:

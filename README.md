@@ -89,7 +89,8 @@ streamlined and more enjoyable.
 برای سرویس دائمی مناسب نیست و هر اجرا محدودیت زمانی دارد.
 
 این پروژه برای اجرا روی میزبان دائمی از polling تلگرام استفاده می‌کند. در سرویس
-میزبان، فرمان `rocks_deploy_bot` را اجرا و Secret را با نام `TELEGRAM_TOKEN`
+میزبان، فرمان `python -c "from rocks_classifier.bot import deploy_bot; deploy_bot()"`
+را اجرا و Secret را با نام `TELEGRAM_TOKEN`
 به‌عنوان متغیر محیطی همان سرویس تنظیم کنید. فایل `Procfile` و `Dockerfile`
 همین فرمان را برای استقرار استفاده می‌کنند. برای اجرای Docker نیز Secret را
 از پنل امن میزبان به کانتینر تزریق کنید؛ مقدار توکن را در خط فرمان، فایل

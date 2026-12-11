@@ -32,6 +32,7 @@ jobs:
       - name: Run bot for a 10-minute test session
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}
         run: |
           if [ -z "$TELEGRAM_TOKEN" ]; then
             echo "Repository secret TELEGRAM_TOKEN is missing."

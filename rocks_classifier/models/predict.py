@@ -24,6 +24,7 @@ def get_run_data():
     if model_path.is_file() and model_path.stat().st_size:
         return
 
+    wandb.login(anonymous="allow")
     api = wandb.Api()
     entity = "rock-classifiers"
     project = "Whats-this-rockv7"

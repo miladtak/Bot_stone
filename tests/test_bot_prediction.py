@@ -6,9 +6,19 @@ import numpy as np
 from rocks_classifier.models import predict
 
 
-def test_model_download_uses_fallback_without_wandb_credentials(
-    monkeypatch, tmp_path
-):
+def test_photo_handler_explains_when_model_is_unavailable():
+    from rocks_classifier import bot
+
+    replies = []
+    update = SimpleNamespace(message=SimpleNamespace(reply_text=replies.append))
+    context = SimpleNamespace(bot_data={"model": None})
+
+    bot.handle_photo(update, context)
+
+    assert "مدل تشخیص سنگ در دسترس نیست" in replies[0]
+
+
+def test_model_download_uses_fallback_without_wandb_credentials(monkeypatch, tmp_path):
     module_path = tmp_path / "package" / "models" / "predict.py"
     monkeypatch.setattr(predict, "__file__", str(module_path))
     monkeypatch.delenv("WANDB_API_KEY", raising=False)
@@ -32,13 +42,13 @@ def test_fallback_model_download_writes_model_file(monkeypatch, tmp_path):
     monkeypatch.setattr(
         predict.urllib.request,
         "urlopen",
-        lambda url, timeout: BytesIO(b"model-data"),
+        lambda url, timeout: BytesIO(b"\x89HDF\r\n\x1a\nmodel-data"),
     )
     model_path = tmp_path / "model.h5"
 
     predict._download_fallback_model(model_path)
 
-    assert model_path.read_bytes() == b"model-data"
+    assert model_path.read_bytes() == b"\x89HDF\r\n\x1a\nmodel-data"
     assert not (tmp_path / "model.h5.download").exists()
 
 
@@ -57,7 +67,6 @@ def test_prediction_uses_loaded_model_and_returns_persian(monkeypatch):
         raise AssertionError("The already-loaded model should be reused.")
 
     monkeypatch.setattr(predict, "load_model", fail_if_model_reloaded)
-
     result = predict.get_prediction(
         file=object(),
         cfg=SimpleNamespace(image_size=2),
